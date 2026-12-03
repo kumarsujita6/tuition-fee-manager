@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import secrets
 import tempfile
 from datetime import timedelta, datetime
@@ -44,8 +45,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     def action(key, root=None):
         (root or page).locator(f'[data-act="{key}"]:visible').first.click()
     def submit(text):
-        page.get_by_role("button", name=text, exact=True).click()
-    def unlock(pg=page, pwd=password):
+        scope = page.locator("dialog[open]") if page.locator("dialog[open]").count() else page
+        scope.get_by_role("button", name=text, exact=True).click()
+    def unlock(pg=None, pwd=password):
+        pg = pg or page
         pg.locator("#gateform [name=password]").fill(pwd)
         pg.get_by_role("button", name="Unlock ledger", exact=True).click()
         expect(pg.locator(".shell")).to_be_visible()
@@ -209,13 +212,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         worker=Path("dist/sw.js")
         original=worker.read_text()
         try:
-            worker.write_text(original.replace("const prefix=", "/* browser update test */\nconst prefix="))
+            updated, count = re.subn(r"(cacheName=prefix\+')[0-9a-f]{18}", r"\g<1>browser-test-version", original)
+            assert count == 1
+            worker.write_text(updated)
             page.evaluate("async()=>{const r=await navigator.serviceWorker.ready;await r.update();}")
             page.wait_for_function("navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)")
             page.close()
             page=ctx.new_page();page.goto(base)
             unlock(pwd=new_password)
             go("dashboard");expect(page.locator(".hero-value")).to_have_text("₹2,100")
+            page.wait_for_function("caches.keys().then(keys=>keys.some(k=>k.endsWith('browser-test-version')))")
             passed("real service worker update activates after close and retains encrypted database")
         finally:
             worker.write_text(original)

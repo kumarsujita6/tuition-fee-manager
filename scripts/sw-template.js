@@ -1,0 +1,10 @@
+const base=new URL('./',self.location.href);
+const prefix='sujit-tuition:'+base.pathname+':',cacheName=prefix+'__REVISION__';
+const urls=(/* FILES */ []).map(f=>new URL(f,base).href),allowed=new Set(urls);
+self.addEventListener('install',event=>{event.waitUntil(caches.open(cacheName).then(c=>c.addAll(urls.map(u=>new Request(u,{cache:'reload'})))));});
+self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==cacheName)await caches.delete(k);await self.clients.claim();})());});
+self.addEventListener('fetch',event=>{if(event.request.method!=='GET')return;
+  const url=new URL(event.request.url);if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname))return;
+  const target=event.request.mode==='navigate'&&[base.pathname,base.pathname+'index.html'].includes(url.pathname)?new URL('index.html',base).href:url.href;
+  if(!allowed.has(target))return;event.respondWith((async()=>{const cached=await (await caches.open(cacheName)).match(target);return cached||fetch(event.request);})());
+});

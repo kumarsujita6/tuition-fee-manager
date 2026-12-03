@@ -1,0 +1,16 @@
+dist/
+node_modules/
+.openai/
+private/
+*.csv
+*.tsv
+*.stmbackup
+*.xlsx
+*.sqlite*
+.env*
+*.zip
+artifacts/
+test-results/
+__pycache__/
+*.log
+.DS_Store

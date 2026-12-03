@@ -34,6 +34,8 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -41,3 +43,18 @@ jobs:
       - name: Publish verified static assets
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Verify the published app in an isolated browser
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          python -m pip install playwright==1.55.0 openpyxl==3.1.5
+          python -u tests/browser.py "$PAGE_URL"
